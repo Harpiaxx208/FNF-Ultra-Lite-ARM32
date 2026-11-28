@@ -1,0 +1,66 @@
+
+name: FNF Ultra Lite ARM32
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar codigo do FNF
+        uses: actions/checkout@v4
+        with:
+          repository: FunkinCrew/Funkin
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Instalar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar Haxe
+        uses: krdlab/setup-haxe@v1
+        with:
+          haxe-version: '4.3.7'
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar Android NDK e SDK
+        run: |
+          sdkmanager "platform-tools" \
+            "platforms;android-29" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;29.0.13113456"
+
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.13113456" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/29.0.13113456" >> "$GITHUB_ENV"
+
+      - name: Instalar dependencias Haxe
+        run: |
+          haxelib --global install hmm
+          haxelib --global run hmm setup
+          hmm install
+
+      - name: Configurar Lime para Android
+        run: |
+          haxelib run lime setup android
+
+      - name: Compilar Android
+        run: |
+          haxelib run lime build android
+
+      - name: Publicar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FNF-Android-Build
+          path: export/**/*.apk
+          if-no-files-found: error
