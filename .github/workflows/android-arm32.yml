@@ -12,12 +12,28 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Baixar codigo do FNF
+      - name: Baixar repositorio
         uses: actions/checkout@v4
-        with:
-          repository: FunkinCrew/Funkin
-          submodules: recursive
-          fetch-depth: 0
+
+      - name: Preparar ambiente
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+
+      - name: Extrair FNF 0.8.7
+        run: |
+          mkdir -p funkin-source
+          unzip -q Funkin-0.8.7.zip -d funkin-source
+          find funkin-source -maxdepth 3 -name project.hxp
+
+      - name: Identificar pasta do projeto
+        run: |
+          PROJECT_FILE=$(find "$GITHUB_WORKSPACE/funkin-source" -name project.hxp -print -quit)
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "ERRO: project.hxp nao encontrado"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> "$GITHUB_ENV"
 
       - name: Instalar Java 17
         uses: actions/setup-java@v4
@@ -33,7 +49,7 @@ jobs:
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Instalar Android NDK e SDK
+      - name: Instalar Android SDK e NDK
         run: |
           sdkmanager "platform-tools" \
             "platforms;android-29" \
@@ -46,21 +62,25 @@ jobs:
 
       - name: Instalar dependencias Haxe
         run: |
+          cd "$PROJECT_DIR"
           haxelib --global install hmm
           haxelib --global run hmm setup
           hmm install
 
-      - name: Configurar Lime para Android
+      - name: Configurar Lime
         run: |
+          cd "$PROJECT_DIR"
           haxelib run lime setup android
 
       - name: Compilar Android
         run: |
-          haxelib run lime test android
+          cd "$PROJECT_DIR"
+          haxelib run lime build android
 
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: FNF-Android-Build
-          path: export/**/*.apk
+          name: FNF-Ultra-Lite-ARM32
+          path: funkin-source/**/*.apk
           if-no-files-found: error
+          
